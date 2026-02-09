@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nosso Treino Pro</title>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --secondary: #db2777;
+            --success: #10b981;
+            --danger: #ef4444;
+            --dark: #0f172a;
+            --card: #1e293b;
+            --text: #f8fafc;
+        }
+
+        body {
+            font-family: 'Segoe UI', Roboto, sans-serif;
+            background-color: var(--dark);
+            color: var(--text);
+            margin: 0;
+            display: flex;
+            justify-content: center;
+        }
+
+        #app { width: 100%; max-width: 500px; padding: 15px; min-height: 100vh; }
+        .hidden { display: none !important; }
+
+        /* Login e Cards */
+        .card { background: var(--card); padding: 25px; border-radius: 20px; text-align: center; margin-top: 40px; box-shadow: 0 10px 15px -3px rgba(0,0,0,0.3); }
+        input { padding: 12px; width: 85%; border-radius: 10px; border: 1px solid #475569; background: #0f172a; color: white; margin-bottom: 15px; font-size: 16px; }
+        
+        button { padding: 12px 20px; border-radius: 10px; border: none; cursor: pointer; font-weight: bold; transition: 0.2s; }
+        .btn-main { background: var(--primary); color: white; width: 100%; }
+        
+        /* Seleção de Perfil */
+        .profile-selection { display: flex; flex-direction: column; gap: 15px; margin-top: 30px; }
+        .btn-profile { padding: 50px 20px; font-size: 22px; border-radius: 20px; color: white; letter-spacing: 2px; }
+        .ele { background: linear-gradient(135deg, #2563eb, #1d4ed8); }
+        .ela { background: linear-gradient(135deg, #db2777, #be185d); }
+
+        /* Timer Area */
+        .timer-container {
+            background: #334155;
+            padding: 15px;
+            border-radius: 15px;
+            margin-bottom: 20px;
+            text-align: center;
+            position: sticky;
+            top: 10px;
+            z-index: 10;
+        }
+        #timer-display { font-size: 2rem; font-family: monospace; display: block; margin: 5px 0; }
+        .timer-controls { display: flex; gap: 10px; justify-content: center; }
+
+        /* Lista de Exercícios */
+        .workout-nav { display: flex; gap: 8px; margin-bottom: 20px; }
+        .btn-tab { flex: 1; background: #475569; color: white; padding: 12px; font-size: 16px; }
+        .btn-tab.active { background: var(--primary); outline: 2px solid white; }
+
+        .exercise-item {
+            background: var(--card);
+            margin-bottom: 12px;
+            padding: 15px;
+            border-radius: 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .exercise-info h4 { margin: 0; color: #fbbf24; font-size: 1.1rem; }
+        .exercise-info p { margin: 5px 0 0 0; font-size: 0.9rem; opacity: 0.8; }
+        
+        .btn-video { background: #475569; color: white; padding: 8px; border-radius: 50%; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; }
+
+        /* Video Player Modal */
+        #video-modal {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.9);
+            display: none; justify-content: center; align-items: center; z-index: 100;
+        }
+        .modal-content { width: 90%; max-width: 450px; position: relative; }
+        .close-modal { position: absolute; top: -40px; right: 0; color: white; font-size: 30px; cursor: pointer; }
+        .video-wrapper { position: relative; padding-bottom: 56.25%; height: 0; }
+        .video-wrapper iframe, .video-wrapper video { position: absolute; top: 0; left: 0; width: 100%; height: 100%; border-radius: 10px; }
+
+        .back-btn { background: transparent; color: white; border: 1px solid #475569; margin-bottom: 15px; }
+    </style>
+</head>
+<body>
+
+<div id="app">
+    <!-- Tela de Login -->
+    <div id="login-screen" class="card">
+        <h2>🔑 Acesso</h2>
+        <input type="password" id="password" placeholder="Senha do casal">
+        <button class="btn-main" onclick="checkLogin()">ENTRAR</button>
+    </div>
+
+    <!-- Seleção de Perfil -->
+    <div id="profile-screen" class="hidden">
+        <h2 style="text-align: center;">Quem vai treinar agora?</h2>
+        <div class="profile-selection">
+            <button class="btn-profile ele" onclick="showWorkout('ele')">ELE</button>
+            <button class="btn-profile ela" onclick="showWorkout('ela')">ELA</button>
+        </div>
+    </div>
+
+    <!-- Interface de Treino -->
+    <div id="workout-list" class="hidden">
+        <button class="back-btn" onclick="backToProfiles()">← Voltar</button>
+        
+        <div class="timer-container">
+            <small>TEMPO DE TREINO</small>
+            <span id="timer-display">00:00:00</span>
+            <div class="timer-controls">
+                <button id="btn-start" style="background: var(--success); color: white;" onclick="toggleTimer()">Iniciar Treino</button>
+                <button id="btn-finish" class="hidden" style="background: var(--danger); color: white;" onclick="finishWorkout()">Finalizar</button>
+            </div>
+        </div>
+
+        <div class="workout-nav">
+            <button class="btn-tab" onclick="changeTab('A')">TREINO A</button>
+            <button class="btn-tab" onclick="changeTab('B')">TREINO B</button>
+            <button class="btn-tab" onclick="changeTab('C')">TREINO C</button>
+        </div>
+
+        <div id="exercises-container"></div>
+    </div>
+</div>
+
+<!-- Modal do Player de Vídeo -->
+<div id="video-modal" onclick="closeVideo()">
+    <div class="modal-content" onclick="event.stopPropagation()">
+        <span class="close-modal" onclick="closeVideo()">&times;</span>
+        <div class="video-wrapper" id="video-container">
+            <!-- Video/Iframe será injetado aqui -->
+        </div>
+    </div>
+</div>
+
+<script>
+    const APP_PASSWORD = "123"; 
+    let currentUser = "";
+    let currentTab = "A";
+    let timerInterval;
+    let seconds = 0;
+    let trainingActive = false;
+
+    // Dados dos treinos (Exemplo de IDs de vídeo do YouTube - Substitua pelos seus se preferir)
+    // Para vídeos locais, você pode colocar o caminho do arquivo 'videos/agachamento.mp4'
+    const data = {
+        ela: {
+            A: [
+                { nome: "Agachamento livre", desc: "3x8 - Desc. 1-2m", vid: "7SInXW9pDkU" },
+                { nome: "Leg press", desc: "3x8 - Desc. 1-2m", vid: "6GZqUv_EclQ" },
+                { nome: "Afundo", desc: "3x10 - Desc. 1-2m", vid: "p_9mS0A_0hU" },
+                { nome: "Cadeira extensora", desc: "3x12 - Desc. 1-2m", vid: "X8m_v7_FjP0" },
+                { nome: "Cadeira adutora", desc: "3x12 - Desc. 1-2m", vid: "S_KNoiI9Rks" },
+                { nome: "Panturrilha em pé", desc: "3x12 - Desc. 1-2m", vid: "Gk0XFv95D6Q" },
+                { nome: "Panturrilha sentada", desc: "3x12 - Desc. 1-2m", vid: "S_Hreitp3b0" }
+            ],
+            B: [
+                { nome: "Puxador frente", desc: "3x8 - Desc. 1-2m", vid: "y_G988NfS-A" },
+                { nome: "Remada na polia", desc: "3x10 - Desc. 1-2m", vid: "m_VFrv-u6p8" },
+                { nome: "Supino reto", desc: "3x8 - Desc. 1-2m", vid: "sqOw2Y6u9as" },
+                { nome: "Voador peitoral", desc: "3x10 - Desc. 1-2m", vid: "m_VFrv-u6p8" },
+                { nome: "Desenvolvimento", desc: "3x8 - Desc. 1-2m", vid: "zNREf_9Xo8A" },
+                { nome: "Elevação lateral", desc: "3x10 - Desc. 1-2m", vid: "6GZqUv_EclQ" },
+                { nome: "Rosca direta", desc: "3x10 - Desc. 1-2m", vid: "6GZqUv_EclQ" },
+                { nome: "Tríceps polia", desc: "3x10 - Desc. 1-2m", vid: "6GZqUv_EclQ" }
+            ],
+            C: [
+                { nome: "Mesa flexora", desc: "3x8", vid: "6GZqUv_EclQ" },
+                { nome: "Cadeira flexora", desc: "3x8", vid: "6GZqUv_EclQ" },
+                { nome: "Stiff", desc: "3x10", vid: "6GZqUv_EclQ" },
+                { nome: "Elevação pélvica", desc: "3x8", vid: "6GZqUv_EclQ" },
+                { nome: "Cadeira abdutora", desc: "3x12", vid: "6GZqUv_EclQ" },
+                { nome: "Extensão quadril polia", desc: "3x12", vid: "6GZqUv_EclQ" },
+                { nome: "Abdominal reto", desc: "3x12", vid: "6GZqUv_EclQ" },
+                { nome: "Prancha", desc: "3x 30 seg", vid: "6GZqUv_EclQ" }
+            ]
+        },
+        ele: {
+            A: [
+                { nome: "Supino reto barra", desc: "3x 8-12", vid: "sqOw2Y6u9as" },
+                { nome: "Supino inclinado halter", desc: "3x 10-12", vid: "6GZqUv_EclQ" },
+                { nome: "Crucifixo máquina", desc: "2x 12-15", vid: "6GZqUv_EclQ" },
+                { nome: "Tríceps corda", desc: "3x 12-15", vid: "6GZqUv_EclQ" },
+                { nome: "Desenvolvimento halter", desc: "3x 10-12", vid: "6GZqUv_EclQ" }
+            ],
+            B: [
+                { nome: "Puxada na frente", desc: "3x 10-12", vid: "y_G988NfS-A" },
+                { nome: "Remada curvada", desc: "3x 8-12", vid: "6GZqUv_EclQ" },
+                { nome: "Puxada unilateral", desc: "2x 12-15", vid: "6GZqUv_EclQ" },
+                { nome: "Rosca direta", desc: "3x 10-12", vid: "6GZqUv_EclQ" },
+                { nome: "Rosca martelo", desc: "2x 12-15", vid: "6GZqUv_EclQ" }
+            ],
+            C: [
+                { nome: "Mesa flexora", desc: "3x8", vid: "6GZqUv_EclQ" },
+                { nome: "Cadeira flexora", desc: "3x8", vid: "6GZqUv_EclQ" },
+                { nome: "Stiff", desc: "3x10", vid: "6GZqUv_EclQ" },
+                { nome: "Elevação pélvica", desc: "3x8", vid: "6GZqUv_EclQ" },
+                { nome: "Cadeira abdutora", desc: "3x12", vid: "6GZqUv_EclQ" },
+                { nome: "Extensão quadril polia", desc: "3x12", vid: "6GZqUv_EclQ" },
+                { nome: "Abdominal reto", desc: "3x12", vid: "6GZqUv_EclQ" },
+                { nome: "Prancha", desc: "3x 30 seg", vid: "6GZqUv_EclQ" }
+            ]
+        }
+    };
+
+    // --- LOGICA DE LOGIN ---
+    window.onload = () => { if (getCookie("auth") === "true") showProfileScreen(); };
+
+    function checkLogin() {
+        if (document.getElementById('password').value === APP_PASSWORD) {
+            setCookie("auth", "true", 30);
+            showProfileScreen();
+        } else alert("Senha incorreta!");
+    }
+
+    // --- CRONÔMETRO ---
+    function toggleTimer() {
+        if (!trainingActive) {
+            trainingActive = true;
+            document.getElementById('btn-start').classList.add('hidden');
+            document.getElementById('btn-finish').classList.remove('hidden');
+            timerInterval = setInterval(() => {
+                seconds++;
+                updateTimerDisplay();
+            }, 1000);
+        }
+    }
+
+    function updateTimerDisplay() {
+        const hrs = Math.floor(seconds / 3600);
+        const mins = Math.floor((seconds % 3600) / 60);
+        const secs = seconds % 60;
+        document.getElementById('timer-display').innerText = 
+            `${hrs.toString().padStart(2, '0')}:${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+    }
+
+    function finishWorkout() {
+        if(confirm("Deseja finalizar o treino de hoje?")) {
+            clearInterval(timerInterval);
+            alert("Treino finalizado! Tempo total: " + document.getElementById('timer-display').innerText);
+            resetTimer();
+        }
+    }
+
+    function resetTimer() {
+        trainingActive = false;
+        seconds = 0;
+        clearInterval(timerInterval);
+        document.getElementById('timer-display').innerText = "00:00:00";
+        document.getElementById('btn-start').classList.remove('hidden');
+        document.getElementById('btn-finish').classList.add('hidden');
+    }
+
+    // --- NAVEGAÇÃO ---
+    function showProfileScreen() {
+        document.getElementById('login-screen').classList.add('hidden');
+        document.getElementById('profile-screen').classList.remove('hidden');
+        document.getElementById('workout-list').classList.add('hidden');
+    }
+
+    function showWorkout(user) {
+        currentUser = user;
+        document.getElementById('profile-screen').classList.add('hidden');
+        document.getElementById('workout-list').classList.remove('hidden');
+        changeTab('A');
+    }
+
+    function backToProfiles() {
+        if(trainingActive) {
+            if(!confirm("O cronômetro está rodando. Deseja sair mesmo assim?")) return;
+        }
+        resetTimer();
+        showProfileScreen();
+    }
+
+    function changeTab(tab) {
+        currentTab = tab;
+        document.querySelectorAll('.btn-tab').forEach(btn => {
+            btn.classList.toggle('active', btn.innerText.includes(tab));
+        });
+        renderExercises();
+    }
+
+    function renderExercises() {
+        const container = document.getElementById('exercises-container');
+        container.innerHTML = "";
+        data[currentUser][currentTab].forEach(ex => {
+            const div = document.createElement('div');
+            div.className = 'exercise-item';
+            div.innerHTML = `
+                <div class="exercise-info">
+                    <h4>${ex.nome}</h4>
+                    <p>${ex.desc}</p>
+                </div>
+                <button class="btn-video" onclick="openVideo('${ex.vid}')">▶</button>
+            `;
+            container.appendChild(div);
+        });
+    }
+
+    // --- VIDEO PLAYER NATIVO ---
+    function openVideo(videoID) {
+        const container = document.getElementById('video-container');
+        // Se for YouTube
+        container.innerHTML = `<iframe src="https://www.youtube.com/embed/${videoID}?autoplay=1&rel=0" frameborder="0" allow="autoplay; encrypted-media" allowfullscreen></iframe>`;
+        
+        // Se você fosse usar vídeos locais em MP4, usaria:
+        // container.innerHTML = `<video src="${videoID}" controls autoplay loop></video>`;
+        
+        document.getElementById('video-modal').style.display = 'flex';
+    }
+
+    function closeVideo() {
+        document.getElementById('video-modal').style.display = 'none';
+        document.getElementById('video-container').innerHTML = ""; // Para o vídeo parar de tocar
+    }
+
+    // --- COOKIES ---
+    function setCookie(n, v, d) {
+        const date = new Date();
+        date.setTime(date.getTime() + (d*24*60*60*1000));
+        document.cookie = n + "=" + v + ";expires="+ date.toUTCString() + ";path=/";
+    }
+
+    function getCookie(n) {
+        let name = n + "=";
+        let ca = document.cookie.split(';');
+        for(let i = 0; i < ca.length; i++) {
+            let c = ca[i].trim();
+            if (c.indexOf(name) == 0) return c.substring(name.length, c.length);
+        }
+        return "";
+    }
+</script>
+
+</body>
+</html>
